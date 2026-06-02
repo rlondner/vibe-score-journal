@@ -1,9 +1,17 @@
-import json
-from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 import pytest
 
-from app import load_history, save_history, HISTORY_PATH
+from app import (
+    HISTORY_PATH,
+    analyze_entry,
+    build_vibe_chart,
+    load_history,
+    normalize_analysis,
+    resolve_commentary_type,
+    save_history,
+    score_color,
+)
 
 
 @pytest.fixture
@@ -20,6 +28,7 @@ def test_load_history_missing_file_returns_empty(history_file):
 def test_load_history_corrupt_file_returns_empty(history_file, monkeypatch):
     history_file.write_text("not json", encoding="utf-8")
     from app import load_history_with_warning
+
     entries, warning = load_history_with_warning()
     assert entries == []
     assert warning is not None
@@ -40,3 +49,76 @@ def test_save_and_load_roundtrip(history_file):
     ]
     save_history(entries)
     assert load_history() == entries
+
+
+def test_resolve_commentary_type_roast():
+    assert resolve_commentary_type("roast") == "roast"
+
+
+def test_resolve_commentary_type_toast():
+    assert resolve_commentary_type("toast") == "toast"
+
+
+def test_resolve_commentary_type_surprise(monkeypatch):
+    monkeypatch.setattr("app.random.random", lambda: 0.1)
+    assert resolve_commentary_type("surprise") == "roast"
+    monkeypatch.setattr("app.random.random", lambda: 0.9)
+    assert resolve_commentary_type("surprise") == "toast"
+
+
+def test_normalize_analysis_clamps_score():
+    result = normalize_analysis({"vibe_score": 150, "emotions": ["a"], "commentary": "x"})
+    assert result["vibe_score"] == 100
+
+
+def test_normalize_analysis_pads_emotions():
+    result = normalize_analysis({"vibe_score": 50, "emotions": ["a"], "commentary": "x"})
+    assert len(result["emotions"]) == 3
+
+
+def test_normalize_analysis_fallback_commentary():
+    result = normalize_analysis({"vibe_score": 50, "emotions": ["a", "b", "c"], "commentary": ""})
+    assert result["commentary"] != ""
+
+
+@patch("app.genai.GenerativeModel")
+def test_analyze_entry_returns_normalized_result(mock_model_cls):
+    mock_model = MagicMock()
+    mock_model_cls.return_value = mock_model
+    mock_model.generate_content.return_value = MagicMock(
+        text='{"vibe_score": 72, "emotions": ["tired", "hopeful", "wired"], "commentary": "Bold energy."}'
+    )
+
+    result = analyze_entry("Long day at work.", "toast", api_key="fake-key")
+
+    assert result["vibe_score"] == 72
+    assert result["emotions"] == ["tired", "hopeful", "wired"]
+    assert result["commentary"] == "Bold energy."
+    mock_model.generate_content.assert_called_once()
+
+
+def test_build_vibe_chart_empty_shows_message():
+    fig = build_vibe_chart([])
+    assert fig.layout.annotations[0].text == "Submit your first entry to start tracking your vibe"
+
+
+def test_build_vibe_chart_with_entries():
+    entries = [
+        {"timestamp": "2026-06-01T10:00:00.000Z", "vibe_score": 40, "emotions": ["tired", "sad", "calm"]},
+        {"timestamp": "2026-06-02T10:00:00.000Z", "vibe_score": 80, "emotions": ["happy", "excited", "grateful"]},
+    ]
+    fig = build_vibe_chart(entries)
+    assert len(fig.data[0].x) == 2
+    assert list(fig.data[0].y) == [40, 80]
+
+
+def test_score_color_low():
+    assert score_color(30) == "#ef4444"
+
+
+def test_score_color_mid():
+    assert score_color(55) == "#eab308"
+
+
+def test_score_color_high():
+    assert score_color(85) == "#22c55e"
