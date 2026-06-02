@@ -15,7 +15,7 @@ load_dotenv()
 
 HISTORY_PATH = Path("history.json")
 MAX_PROMPT_CHARS = 4000
-MODEL_NAME = "gemini-2.0-flash"
+MODEL_NAME = "gemini-2.5-flash"
 
 CUSTOM_CSS = """
 <style>
@@ -326,7 +326,7 @@ def main() -> None:
         st.subheader("Vibe Trends")
         st.plotly_chart(
             build_vibe_chart(st.session_state.entries),
-            use_container_width=True,
+            width="stretch",
             config={"displayModeBar": False},
         )
 
