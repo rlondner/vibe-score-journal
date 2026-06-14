@@ -1,3 +1,5 @@
+![Vibe Check Journal](repo_header.png)
+
 # Vibe Check Journal
 
 A single-file Streamlit app that turns daily journal entries into a vibe score, emotion breakdown, and either a sarcastic roast or a motivational toast — powered by Google's Gemini API.
@@ -18,6 +20,8 @@ Write how your day went, pick your commentary mode, and watch your emotional tre
 - **Vibe trends chart** — Plotly line chart of scores over time
 - **Journal history** — expandable cards with full entry text and analysis
 - **Local persistence** — entries saved to `history.json` on disk
+
+[Demo video](demo_video.mp4)
 
 ## Prerequisites
 
