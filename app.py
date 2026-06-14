@@ -3,7 +3,7 @@
 import json
 import os
 import random
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from google import genai
@@ -158,7 +158,30 @@ def analyze_entry(entry_text: str, commentary_type: str, api_key: str) -> dict:
     raise RuntimeError(f"Failed to parse Gemini response: {last_error}")
 
 
-def build_vibe_chart(entries: list):
+def parse_entry_date(timestamp: str) -> date:
+    return datetime.fromisoformat(timestamp.replace("Z", "+00:00")).date()
+
+
+def get_entry_date_bounds(entries: list) -> tuple[date, date]:
+    dates = [parse_entry_date(e["timestamp"]) for e in entries]
+    return min(dates), max(dates)
+
+
+def filter_entries_by_date_range(entries: list, start_date: date, end_date: date) -> list:
+    if start_date > end_date:
+        start_date, end_date = end_date, start_date
+    return [
+        e
+        for e in entries
+        if start_date <= parse_entry_date(e["timestamp"]) <= end_date
+    ]
+
+
+def build_vibe_chart(
+    entries: list,
+    *,
+    empty_message: str = "Submit your first entry to start tracking your vibe",
+):
     if not entries:
         fig = go.Figure()
         fig.update_layout(
@@ -169,7 +192,7 @@ def build_vibe_chart(entries: list):
             height=400,
             annotations=[
                 {
-                    "text": "Submit your first entry to start tracking your vibe",
+                    "text": empty_message,
                     "xref": "paper",
                     "yref": "paper",
                     "x": 0.5,
@@ -325,8 +348,34 @@ def main() -> None:
 
     with col_chart:
         st.subheader("Vibe Trends")
+        entries = st.session_state.entries
+        if entries:
+            min_date, max_date = get_entry_date_bounds(entries)
+            date_col_start, date_col_end = st.columns(2)
+            with date_col_start:
+                start_date = st.date_input(
+                    "Start date",
+                    value=min_date,
+                    min_value=min_date,
+                    max_value=max_date,
+                )
+            with date_col_end:
+                end_date = st.date_input(
+                    "End date",
+                    value=max_date,
+                    min_value=min_date,
+                    max_value=max_date,
+                )
+            chart_entries = filter_entries_by_date_range(entries, start_date, end_date)
+            if len(chart_entries) < len(entries):
+                st.caption(f"Showing {len(chart_entries)} of {len(entries)} entries")
+            empty_message = "No entries in this date range"
+        else:
+            chart_entries = []
+            empty_message = "Submit your first entry to start tracking your vibe"
+
         st.plotly_chart(
-            build_vibe_chart(st.session_state.entries),
+            build_vibe_chart(chart_entries, empty_message=empty_message),
             width="stretch",
             config={"displayModeBar": False},
         )

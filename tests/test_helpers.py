@@ -6,8 +6,10 @@ from app import (
     HISTORY_PATH,
     analyze_entry,
     build_vibe_chart,
+    filter_entries_by_date_range,
     load_history,
     normalize_analysis,
+    parse_entry_date,
     resolve_commentary_type,
     save_history,
     score_color,
@@ -110,6 +112,42 @@ def test_build_vibe_chart_with_entries():
     fig = build_vibe_chart(entries)
     assert len(fig.data[0].x) == 2
     assert list(fig.data[0].y) == [40, 80]
+
+
+def test_parse_entry_date():
+    assert parse_entry_date("2026-06-14T16:30:00.000Z").isoformat() == "2026-06-14"
+
+
+def test_filter_entries_by_date_range():
+    entries = [
+        {"timestamp": "2026-06-01T10:00:00.000Z", "vibe_score": 40, "emotions": ["a", "b", "c"]},
+        {"timestamp": "2026-06-02T10:00:00.000Z", "vibe_score": 80, "emotions": ["a", "b", "c"]},
+        {"timestamp": "2026-06-03T10:00:00.000Z", "vibe_score": 60, "emotions": ["a", "b", "c"]},
+    ]
+    filtered = filter_entries_by_date_range(
+        entries,
+        parse_entry_date("2026-06-02T00:00:00.000Z"),
+        parse_entry_date("2026-06-02T23:59:59.000Z"),
+    )
+    assert len(filtered) == 1
+    assert filtered[0]["vibe_score"] == 80
+
+
+def test_filter_entries_by_date_range_swaps_inverted_bounds():
+    entries = [
+        {"timestamp": "2026-06-01T10:00:00.000Z", "vibe_score": 40, "emotions": ["a", "b", "c"]},
+    ]
+    filtered = filter_entries_by_date_range(
+        entries,
+        parse_entry_date("2026-06-05T00:00:00.000Z"),
+        parse_entry_date("2026-06-01T00:00:00.000Z"),
+    )
+    assert len(filtered) == 1
+
+
+def test_build_vibe_chart_custom_empty_message():
+    fig = build_vibe_chart([], empty_message="No entries in this date range")
+    assert fig.layout.annotations[0].text == "No entries in this date range"
 
 
 def test_score_color_low():
