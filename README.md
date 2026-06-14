@@ -1,0 +1,106 @@
+# Vibe Check Journal
+
+A single-file Streamlit app that turns daily journal entries into a vibe score, emotion breakdown, and either a sarcastic roast or a motivational toast — powered by Google's Gemini API.
+
+Write how your day went, pick your commentary mode, and watch your emotional trends build over time on a Plotly chart.
+
+## Features
+
+- **Journal input** — free-form text area for daily entries
+- **AI analysis** — Gemini returns:
+  - Vibe score (1–100)
+  - Top 3 emotions
+  - A roast or toast tailored to your entry
+- **Commentary modes**
+  - **Roast** — sarcastic, witty (never cruel)
+  - **Toast** — warm and motivational
+  - **Surprise me** — 50/50 coin flip between roast and toast
+- **Vibe trends chart** — Plotly line chart of scores over time
+- **Journal history** — expandable cards with full entry text and analysis
+- **Local persistence** — entries saved to `history.json` on disk
+
+## Prerequisites
+
+- Python 3.11+
+- A [Google AI Studio](https://aistudio.google.com/apikey) API key
+
+## Configuration
+
+1. Copy the example env file:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Open `.env` and set your API key:
+
+   ```
+   GEMINI_API_KEY=your_api_key_here
+   ```
+
+   Get a key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
+
+`.env` and `history.json` are gitignored — your key and journal data stay local.
+
+## Run locally
+
+1. Create and activate a virtual environment (recommended):
+
+   ```bash
+   python -m venv venv
+
+   # Windows
+   venv\Scripts\activate
+
+   # macOS / Linux
+   source venv/bin/activate
+   ```
+
+2. Install dependencies:
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+3. Start the app:
+
+   ```bash
+   streamlit run app.py
+   ```
+
+4. Open the URL shown in the terminal (usually `http://localhost:8501`).
+
+If `GEMINI_API_KEY` is missing, the app shows an error banner and disables the submit button.
+
+## Usage
+
+1. Choose **Roast**, **Toast**, or **Surprise me**.
+2. Write your journal entry in the text area.
+3. Click **Check My Vibe**.
+4. View your score, emotions, and commentary in the results card.
+5. Track trends in the chart on the right (or below on narrow screens).
+6. Browse past entries in **Journal History** at the bottom.
+
+Each submit adds a new entry with a timestamp. There is no limit on entries per day.
+
+## Project structure
+
+```
+app.py              # Entire application (UI + logic)
+history.json        # Saved entries (created on first submit)
+.env                # API key (you create this)
+.env.example        # Template for .env
+requirements.txt    # Python dependencies
+tests/              # Unit tests for helper functions
+```
+
+## Run tests
+
+```bash
+pytest tests/test_helpers.py -v
+```
+
+## Notes
+
+- The app uses the [`google-genai`](https://github.com/googleapis/python-genai) SDK and the `gemini-2.5-flash` model by default (configurable via `MODEL_NAME` in `app.py`).
+- Journal entries are sent to Google's Gemini API for analysis. Do not use this app with sensitive data you would not send to a third-party AI service.

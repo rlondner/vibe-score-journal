@@ -6,7 +6,8 @@ import random
 from datetime import datetime, timezone
 from pathlib import Path
 
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 import plotly.graph_objects as go
 import streamlit as st
 from dotenv import load_dotenv
@@ -133,19 +134,19 @@ Return JSON with exactly these keys:
 
 
 def analyze_entry(entry_text: str, commentary_type: str, api_key: str) -> dict:
-    genai.configure(api_key=api_key)
-    model = genai.GenerativeModel(
-        MODEL_NAME,
-        generation_config={
-            "response_mime_type": "application/json",
-        },
-    )
+    client = genai.Client(api_key=api_key)
     prompt = build_prompt(truncate_entry(entry_text), commentary_type)
 
     last_error = None
     for _ in range(2):
         try:
-            response = model.generate_content(prompt)
+            response = client.models.generate_content(
+                model=MODEL_NAME,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                ),
+            )
             raw = json.loads(response.text)
             return normalize_analysis(raw)
         except (json.JSONDecodeError, ValueError, AttributeError) as exc:

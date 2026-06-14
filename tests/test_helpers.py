@@ -81,11 +81,11 @@ def test_normalize_analysis_fallback_commentary():
     assert result["commentary"] != ""
 
 
-@patch("app.genai.GenerativeModel")
-def test_analyze_entry_returns_normalized_result(mock_model_cls):
-    mock_model = MagicMock()
-    mock_model_cls.return_value = mock_model
-    mock_model.generate_content.return_value = MagicMock(
+@patch("app.genai.Client")
+def test_analyze_entry_returns_normalized_result(mock_client_cls):
+    mock_client = MagicMock()
+    mock_client_cls.return_value = mock_client
+    mock_client.models.generate_content.return_value = MagicMock(
         text='{"vibe_score": 72, "emotions": ["tired", "hopeful", "wired"], "commentary": "Bold energy."}'
     )
 
@@ -94,7 +94,7 @@ def test_analyze_entry_returns_normalized_result(mock_model_cls):
     assert result["vibe_score"] == 72
     assert result["emotions"] == ["tired", "hopeful", "wired"]
     assert result["commentary"] == "Bold energy."
-    mock_model.generate_content.assert_called_once()
+    mock_client.models.generate_content.assert_called_once()
 
 
 def test_build_vibe_chart_empty_shows_message():
