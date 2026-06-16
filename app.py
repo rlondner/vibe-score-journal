@@ -289,7 +289,7 @@ def render_result_card(result: dict) -> None:
 
 
 def main() -> None:
-    st.set_page_config(page_title="Vibe Check Journal", layout="wide", page_icon="📓")
+    st.set_page_config(page_title="NYTechWeek '26 Cursor Hackathon app", layout="wide", page_icon="📓")
     st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
     init_session_state()
 
