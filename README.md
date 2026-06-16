@@ -19,7 +19,7 @@ Write how your day went, pick your commentary mode, and watch your emotional tre
   - **Surprise me** — 50/50 coin flip between roast and toast
 - **Vibe trends chart** — Plotly line chart of scores over time
 - **Journal history** — expandable cards with full entry text and analysis
-- **Local persistence** — entries saved to `history.json` on disk
+- **Local persistence** — entries saved to disk (`history.json` by default, configurable via `HISTORY_PATH`)
 
 [Demo video](demo_video.mp4)
 
@@ -40,11 +40,37 @@ Write how your day went, pick your commentary mode, and watch your emotional tre
 
    ```
    GEMINI_API_KEY=your_api_key_here
+   ADMIN_PASSWORD=your_admin_password_here
    ```
 
    Get a key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
 
+   Login uses username **`admin`** and the password from `ADMIN_PASSWORD`.
+
+3. Optional — set where journal history is stored:
+
+   ```
+   HISTORY_PATH=history.json
+   ```
+
+   Defaults to `history.json` in the app directory. Use an absolute path (e.g. `/data/history.json`) when mounting persistent storage.
+
 `.env` and `history.json` are gitignored — your key and journal data stay local.
+
+## Deploy on Railway
+
+The repo includes a `railway.toml` with the Streamlit start command. In your Railway service:
+
+1. Set **Variables**:
+   - `GEMINI_API_KEY` — your Gemini API key
+   - `ADMIN_PASSWORD` — password for the login screen (username is `admin`)
+   - `HISTORY_PATH` — e.g. `/data/history.json` (see step 2)
+
+2. Add a **Volume** mounted at `/data` so journal entries survive redeploys.
+
+3. Connect the GitHub repo and deploy. Railway assigns a public URL under **Networking**.
+
+Without a volume, history is stored on ephemeral disk and is lost on restart or redeploy.
 
 ## Run locally
 
@@ -74,7 +100,7 @@ Write how your day went, pick your commentary mode, and watch your emotional tre
 
 4. Open the URL shown in the terminal (usually `http://localhost:8501`).
 
-If `GEMINI_API_KEY` is missing, the app shows an error banner and disables the submit button.
+Sign in with username **admin** and your `ADMIN_PASSWORD`. If `GEMINI_API_KEY` is missing, the app shows an error banner and disables the submit button.
 
 ## Usage
 
@@ -91,9 +117,10 @@ Each submit adds a new entry with a timestamp. There is no limit on entries per 
 
 ```
 app.py              # Entire application (UI + logic)
-history.json        # Saved entries (created on first submit)
+history.json        # Saved entries (default path; override with HISTORY_PATH)
 .env                # API key (you create this)
 .env.example        # Template for .env
+railway.toml        # Railway start command
 requirements.txt    # Python dependencies
 tests/              # Unit tests for helper functions
 ```

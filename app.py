@@ -14,9 +14,10 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-HISTORY_PATH = Path("history.json")
+HISTORY_PATH = Path(os.getenv("HISTORY_PATH", "history.json"))
 MAX_PROMPT_CHARS = 4000
 MODEL_NAME = "gemini-2.5-flash"
+ADMIN_USERNAME = "admin"
 
 CUSTOM_CSS = """
 <style>
@@ -50,6 +51,51 @@ CUSTOM_CSS = """
         font-style: italic;
         color: #d4d4d4;
     }
+    .login-wrap {
+        max-width: 420px;
+        margin: 4rem auto 0 auto;
+        padding: 2rem 2rem 1.25rem 2rem;
+        background: linear-gradient(145deg, #1a1a2e 0%, #12121f 100%);
+        border: 1px solid rgba(168, 85, 247, 0.25);
+        border-bottom: none;
+        border-radius: 16px 16px 0 0;
+        box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.25);
+    }
+    div[data-testid="stForm"] {
+        max-width: 420px;
+        margin: 0 auto 2rem auto;
+        padding: 0.5rem 2rem 2rem 2rem;
+        background: linear-gradient(145deg, #1a1a2e 0%, #12121f 100%);
+        border: 1px solid rgba(168, 85, 247, 0.25);
+        border-top: 1px solid rgba(168, 85, 247, 0.12);
+        border-radius: 0 0 16px 16px;
+        box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+    }
+    .login-badge {
+        display: inline-block;
+        font-size: 0.75rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #c084fc;
+        background: rgba(124, 58, 237, 0.15);
+        border: 1px solid rgba(168, 85, 247, 0.35);
+        border-radius: 999px;
+        padding: 0.35rem 0.75rem;
+        margin-bottom: 0.75rem;
+    }
+    .login-title {
+        font-size: 1.75rem;
+        font-weight: 700;
+        margin: 0 0 0.35rem 0;
+        background: linear-gradient(90deg, #e5e5e5, #c084fc);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+    .login-subtitle {
+        color: #9ca3af;
+        font-size: 0.95rem;
+        margin-bottom: 1.5rem;
+    }
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
     header {visibility: hidden;}
@@ -73,6 +119,7 @@ def load_history() -> list:
 
 
 def save_history(entries: list) -> None:
+    HISTORY_PATH.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = HISTORY_PATH.with_suffix(".json.tmp")
     payload = json.dumps({"entries": entries}, indent=2)
     tmp_path.write_text(payload, encoding="utf-8")
@@ -248,6 +295,53 @@ def score_color(vibe_score: int) -> str:
     return "#22c55e"
 
 
+def get_admin_password() -> str:
+    return os.getenv("ADMIN_PASSWORD", "").strip()
+
+
+def check_credentials(username: str, password: str) -> bool:
+    expected_password = get_admin_password()
+    if not expected_password:
+        return False
+    return username.strip() == ADMIN_USERNAME and password == expected_password
+
+
+def init_auth_state() -> None:
+    if "authenticated" not in st.session_state:
+        st.session_state.authenticated = False
+
+
+def render_login_page() -> None:
+    admin_password_configured = bool(get_admin_password())
+
+    _, center, _ = st.columns([1, 1.2, 1])
+    with center:
+        st.markdown(
+            """
+            <div class="login-wrap">
+                <div class="login-badge">NYTechWeek '26 · Cursor Hackathon</div>
+                <div class="login-title">Vibe Check Journal</div>
+                <div class="login-subtitle">Sign in to check your vibe.</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        with st.form("login_form", clear_on_submit=False):
+            username = st.text_input("Username", value=ADMIN_USERNAME)
+            password = st.text_input("Password", type="password", placeholder="Enter password")
+            submitted = st.form_submit_button("Sign in", type="primary", width="stretch")
+
+        if not admin_password_configured:
+            st.error("ADMIN_PASSWORD is not configured on the server.")
+        elif submitted:
+            if check_credentials(username, password):
+                st.session_state.authenticated = True
+                st.rerun()
+            else:
+                st.error("Invalid username or password.")
+
+
 def init_session_state() -> None:
     if "entries" not in st.session_state:
         entries, warning = load_history_with_warning()
@@ -291,6 +385,12 @@ def render_result_card(result: dict) -> None:
 def main() -> None:
     st.set_page_config(page_title="NYTechWeek '26 Cursor Hackathon app", layout="wide", page_icon="📓")
     st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
+    init_auth_state()
+
+    if not st.session_state.authenticated:
+        render_login_page()
+        return
+
     init_session_state()
 
     if st.session_state.history_warning:
@@ -300,8 +400,17 @@ def main() -> None:
     if not api_key:
         st.error("Missing GEMINI_API_KEY. Add it to your .env file.")
 
-    st.title("Vibe Check Journal")
-    st.caption("Write it out. Get your vibe score. Take the roast or toast.")
+    header_col, logout_col = st.columns([6, 1])
+    with header_col:
+        st.title("Vibe Check Journal")
+        st.caption("Write it out. Get your vibe score. Take the roast or toast.")
+    with logout_col:
+        if st.button("Sign out", width="stretch"):
+            st.session_state.authenticated = False
+            st.session_state.pop("entries", None)
+            st.session_state.pop("last_result", None)
+            st.session_state.pop("history_warning", None)
+            st.rerun()
 
     col_write, col_chart = st.columns([3, 2])
 

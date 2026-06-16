@@ -3,9 +3,11 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from app import (
+    ADMIN_USERNAME,
     HISTORY_PATH,
     analyze_entry,
     build_vibe_chart,
+    check_credentials,
     filter_entries_by_date_range,
     load_history,
     normalize_analysis,
@@ -148,6 +150,21 @@ def test_filter_entries_by_date_range_swaps_inverted_bounds():
 def test_build_vibe_chart_custom_empty_message():
     fig = build_vibe_chart([], empty_message="No entries in this date range")
     assert fig.layout.annotations[0].text == "No entries in this date range"
+
+
+def test_check_credentials_valid(monkeypatch):
+    monkeypatch.setattr("app.get_admin_password", lambda: "secret")
+    assert check_credentials(ADMIN_USERNAME, "secret") is True
+
+
+def test_check_credentials_invalid_password(monkeypatch):
+    monkeypatch.setattr("app.get_admin_password", lambda: "secret")
+    assert check_credentials(ADMIN_USERNAME, "wrong") is False
+
+
+def test_check_credentials_missing_env_password(monkeypatch):
+    monkeypatch.setattr("app.get_admin_password", lambda: "")
+    assert check_credentials(ADMIN_USERNAME, "secret") is False
 
 
 def test_score_color_low():
